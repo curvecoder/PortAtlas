@@ -63,10 +63,10 @@ Le programme est réparti entre l'application et quatre frameworks publiés en p
 
 | Paquet | Rôle dans PortAtlas |
 | :--- | :--- |
-| SocketForge 2.1.1 | Tables de sockets (IPv4 et IPv6) sous Windows et Linux |
-| ProcessForge 1.3.1 | Informations et compte des processus, cibles des lanceurs, exclusion de processus |
-| FileForge.Core 1.4.1 | Lecture des enregistrements RFC 4180, et remplacement d'un fichier seulement une fois sa nouvelle version complète (journaux d'audit, configuration, profils, cache DNS) |
-| TopologyForge 1.13.0 | Graphe topologique, filtres, carte HTML et export Draw.io |
+| SocketForge 2.1.2 | Tables de sockets (IPv4 et IPv6) sous Windows et Linux |
+| ProcessForge 1.3.2 | Informations et compte des processus, cibles des lanceurs, exclusion de processus |
+| FileForge.Core 1.5.1 | Lecture des enregistrements RFC 4180, et remplacement d'un fichier seulement une fois sa nouvelle version complète (journaux d'audit, configuration, profils, cache DNS) |
+| TopologyForge 1.13.1 | Graphe topologique, filtres, carte HTML et export Draw.io |
 
 L'application contient ce qui est propre à l'audit : `PortAtlas.Core` contient le cycle de balayage, la déduplication, la résolution de noms et les exports ; `PortAtlas.Cli`, compilé en exécutable `PortAtlas`, contient la ligne de commande, le fichier de configuration et le tableau de bord. L'interface graphique est dans `PortAtlas.Gui.Core` et `PortAtlas.Gui`.
 

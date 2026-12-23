@@ -6,7 +6,9 @@ param (
     [string]$Repo = "curvecoder/PortAtlas",
     [switch]$Prerelease,
     [string]$NotesFile = "",
-    [switch]$BuildOnly
+    [switch]$BuildOnly,
+    # Words that must not appear in any file of a release, one per line, kept outside the repository.
+    [string]$PrivateTermsFile = (Join-Path $env:USERPROFILE ".tidhold\release-private-terms.txt")
 )
 
 $ErrorActionPreference = 'Stop'
@@ -23,6 +25,29 @@ if ($Tag -match "-(preview|beta|alpha|rc)") {
 }
 
 $version = $Tag.TrimStart('v')
+
+# A release names no folder of the machine that built it. PortAtlasRelease maps the source folder to /_/ and writes no
+# debug file (Directory.Build.props). The executables bundle their files without compressing them
+# (EnableCompressionInSingleFile), so that the check below reads in the executable what a user could read.
+$releaseBuildArguments = @('-p:PortAtlasRelease=true', '-p:EnableCompressionInSingleFile=false')
+
+# The terms are found at run time and never written in the repository: the parent folders of the repository, the user
+# profile and the words of the optional private list.
+$traceTerms = @((Split-Path (Split-Path $PSScriptRoot)), $env:USERPROFILE)
+if (Test-Path $PrivateTermsFile) {
+    $traceTerms += @(Get-Content $PrivateTermsFile | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+}
+$traceTerms = @($traceTerms | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+
+# Stops before any archive of the package is written when one of its files holds a term (scripts/Test-ReleaseTraces.ps1).
+function Assert-ReleaseHoldsNoTrace {
+    param ([string]$PackageDir)
+
+    & (Join-Path $PSScriptRoot "Test-ReleaseTraces.ps1") $PackageDir @traceTerms
+    if ($LASTEXITCODE -ne 0) {
+        throw "The release in $PackageDir holds a path or word of this machine (listed above). No archive was written for it."
+    }
+}
 
 # Windows can lock an executable for a while after it has run (the smoke test) or been written (antivirus scan), and
 # Compress-Archive then stops on an access error: the archive is retried until the lock is released.
@@ -59,6 +84,13 @@ if (Test-Path $DistDir) {
 }
 New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
 
+# An earlier build, made without the release properties, must not be reused: its intermediate files hold the paths of the
+# build machine.
+Get-ChildItem -Path (Join-Path $PSScriptRoot "..") -Directory -Filter "PortAtlas.*" |
+    ForEach-Object { Join-Path $_.FullName "obj"; Join-Path $_.FullName "bin" } |
+    Where-Object { Test-Path $_ } |
+    ForEach-Object { Remove-Item -Path $_ -Recurse -Force }
+
 $winPublishDir = "./publish/win-x64"
 $linuxPublishDir = "./publish/linux-x64"
 
@@ -75,6 +107,7 @@ dotnet publish PortAtlas.Cli/PortAtlas.Cli.csproj `
     --self-contained true `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
+    @releaseBuildArguments `
     -o $winPublishDir
 
 if ($LASTEXITCODE -ne 0) { throw "Windows publish failed." }
@@ -85,6 +118,7 @@ Get-ChildItem -Path $winPublishDir -Filter "*.pdb" -Recurse | Remove-Item -Force
 Copy-Item "README.md" (Join-Path $winPublishDir "README.md") -Force
 Copy-Item "README.fr.md" (Join-Path $winPublishDir "README.fr.md") -Force
 Copy-Item "LICENSE" (Join-Path $winPublishDir "LICENSE") -Force
+Assert-ReleaseHoldsNoTrace -PackageDir $winPublishDir
 
 $winZip = Join-Path $DistDir "PortAtlas-$version-win-x64.zip"
 Write-Host "Creating $winZip ..." -ForegroundColor Yellow
@@ -106,6 +140,7 @@ dotnet publish PortAtlas.Cli/PortAtlas.Cli.csproj `
     --self-contained true `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
+    @releaseBuildArguments `
     -o $linuxPublishDir
 
 if ($LASTEXITCODE -ne 0) { throw "Linux publish failed." }
@@ -114,6 +149,7 @@ Get-ChildItem -Path $linuxPublishDir -Filter "*.pdb" -Recurse | Remove-Item -For
 Copy-Item "README.md" (Join-Path $linuxPublishDir "README.md") -Force
 Copy-Item "README.fr.md" (Join-Path $linuxPublishDir "README.fr.md") -Force
 Copy-Item "LICENSE" (Join-Path $linuxPublishDir "LICENSE") -Force
+Assert-ReleaseHoldsNoTrace -PackageDir $linuxPublishDir
 
 $linuxTar = Join-Path $DistDir "PortAtlas-$version-linux-x64.tar.gz"
 Write-Host "Creating $linuxTar ..." -ForegroundColor Yellow
@@ -140,6 +176,7 @@ dotnet publish PortAtlas.Gui/PortAtlas.Gui.csproj `
     --self-contained true `
     -p:PublishSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
+    @releaseBuildArguments `
     -o $guiPublishDir
 
 if ($LASTEXITCODE -ne 0) { throw "GUI publish failed." }
@@ -152,6 +189,7 @@ if (Test-Path $strayCliRuntimeConfig) { Remove-Item $strayCliRuntimeConfig -Forc
 Copy-Item "README.md" (Join-Path $guiPublishDir "README.md") -Force
 Copy-Item "README.fr.md" (Join-Path $guiPublishDir "README.fr.md") -Force
 Copy-Item "LICENSE" (Join-Path $guiPublishDir "LICENSE") -Force
+Assert-ReleaseHoldsNoTrace -PackageDir $guiPublishDir
 
 $guiZip = Join-Path $DistDir "PortAtlas.Gui-$version-win-x64.zip"
 Write-Host "Creating $guiZip ..." -ForegroundColor Yellow

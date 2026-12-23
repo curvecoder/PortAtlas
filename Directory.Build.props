@@ -14,6 +14,16 @@
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
 
+  <!-- A published release holds no folder of the machine that built it: source paths become /_/ in the binaries. The
+       Avalonia XAML compiler rewrites PortAtlas.Gui.dll after the C# compiler and writes into it the full path of the
+       debug file under obj, which no path map reaches, so a release carries no debug file at all (the archives hold
+       none anyway). Passed only by scripts/publish-release.ps1, so that debugging builds keep their symbols. -->
+  <PropertyGroup Condition="'$(PortAtlasRelease)' == 'true'">
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="MinVer" Version="6.0.0">
       <PrivateAssets>all</PrivateAssets>
